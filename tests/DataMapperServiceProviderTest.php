@@ -18,6 +18,18 @@ class DataMapperServiceProviderTest extends TestCase
         $this->assertInstanceOf(DataConfig::class, $dataConfig);
     }
 
+    public function testDataConfigIsStrictByDefault(): void
+    {
+        $this->assertTrue($this->app->make(DataConfig::class)->isStrict());
+    }
+
+    public function testDataConfigUsesTheStrictOption(): void
+    {
+        $this->app['config']->set('data-mapper.data_config.strict', false);
+
+        $this->assertFalse($this->app->make(DataConfig::class)->isStrict());
+    }
+
     public function testItRegistersDataMapperSingletonLaravel(): void
     {
         $dataMapper = $this->app->make(DataMapperLaravel::class);

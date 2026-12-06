@@ -60,6 +60,7 @@ class DataMapperServiceProvider extends ServiceProvider
                     $approachEnum,
                     $accessibleEnum,
                     $classMap,
+                    ($dataConfig['strict'] ?? true) !== false,
                 );
             }
         );

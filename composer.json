@@ -1,7 +1,7 @@
 {
   "name": "wundii/data-mapper-laravel-package",
   "type": "library",
-  "description": "A Laravel integration for wundii/data-mapper, modern and fast object mapper for PHP 8.2+. Strict types. Converts CSV, JSON, XML, YAML, NEON, arrays, and objects to PHP objects.",
+  "description": "A Laravel integration for wundii/data-mapper, modern and fast object mapper for PHP 8.3+. Strict types. Converts CSV, JSON, XML, YAML, NEON, arrays, and objects to PHP objects.",
   "keywords": [
     "laravel",
     "laravel-package",
@@ -24,7 +24,7 @@
     }
   ],
   "require": {
-    "php": ">=8.2",
+    "php": ">=8.3",
     "ext-json": "*",
     "ext-pcre": "*",
     "ext-reflection": "*",
@@ -36,7 +36,7 @@
     "illuminate/container": "^11.0 || ^12.0 || ^13.0",
     "illuminate/http": "^11.0 || ^12.0 || ^13.0",
     "illuminate/support": "^11.0 || ^12.0 || ^13.0",
-    "wundii/data-mapper": "^1.5.5"
+    "wundii/data-mapper": "^2.0"
   },
   "require-dev": {
     "ext-dom": "*",
@@ -101,7 +101,7 @@
   "minimum-stability": "stable",
   "config": {
     "platform": {
-      "php": "8.2.0"
+      "php": "8.3.0"
     },
     "sort-packages": true
   }

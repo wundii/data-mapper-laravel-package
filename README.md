@@ -10,21 +10,23 @@
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%2010-brightgreen.svg?style=for-the-badge)](https://phpstan.org/)
 ![VERSION](https://img.shields.io/packagist/v/wundii/data-mapper-laravel-package?style=for-the-badge)
 [![PHP](https://img.shields.io/packagist/php-v/wundii/data-mapper-laravel-package?style=for-the-badge)](https://www.php.net/)
-[![Rector](https://img.shields.io/badge/Rector-8.2-blue.svg?style=for-the-badge)](https://getrector.com)
+[![Rector](https://img.shields.io/badge/Rector-8.3-blue.svg?style=for-the-badge)](https://getrector.com)
 [![ECS](https://img.shields.io/badge/ECS-check-blue.svg?style=for-the-badge)](https://tomasvotruba.com/blog/zen-config-in-ecs)
 [![PHPUnit](https://img.shields.io/badge/PHP--Unit-check-blue.svg?style=for-the-badge)](https://phpunit.org)
 [![codecov](https://img.shields.io/codecov/c/github/wundii/data-mapper-laravel-package/main?token=R1FBWF8UJD&style=for-the-badge)](https://codecov.io/github/wundii/data-mapper-laravel-package)
 [![Downloads](https://img.shields.io/packagist/dt/wundii/data-mapper-laravel-package.svg?style=for-the-badge)](https://packagist.org/packages/wundii/data-mapper-laravel-package)
 
 A Laravel integration for [wundii/data-mapper](https://github.com/wundii/data-mapper).
-This library is an extremely fast and strictly typed object mapper built for modern PHP (8.2+).
+This library is an extremely fast and strictly typed object mapper built for modern PHP (8.3+).
 It seamlessly transforms data from formats like CSV, JSON, NEON, XML, YAML, array, and standard objects into well-structured PHP objects.
 
 Ideal for developers who need reliable and efficient data mapping without sacrificing code quality or modern best practices.
 
 ## Features
 - Mapping source data into objects
-- Mapping source data with a list of elements into a list of objects
+- Mapping source data with a list of elements into a list of objects via `requestList()`
+- Strict scalar casts by default, union types, enums and readonly properties
+- Date format and custom converters via Attribute
 - Initialize object via constructor, properties or methods
 - Map nested objects, arrays of objects
 - Class mapping for interfaces or other classes
@@ -85,6 +87,7 @@ return [
     'data_config' => [
         'approach' => \Wundii\DataMapper\Enum\ApproachEnum::SETTER,
         'accessible' => \Wundii\DataMapper\Enum\AccessibleEnum::PUBLIC,
+        'strict' => true, // false allows lossy casts, e.g. 'abc' to 0
         'class_map' => [
             \DateTimeInterface::class => \DateTime::class,
             // ... additional mappings can be added here
@@ -92,6 +95,12 @@ return [
     ],
 ];
 ```
+
+## Upgrade from 1.x
+This version requires [wundii/data-mapper 2.0](https://github.com/wundii/data-mapper/blob/main/UPGRADE.md) and PHP 8.3.
+- `request()` and `tryRequest()` always return a single object, the `$options` parameter has moved to the list methods.
+- Lists and every CSV request are mapped with `requestList()` and `tryRequestList()`.
+- Scalar values are cast strictly by default, set `strict` to `false` in the configuration to get the lenient casts back.
 
 ## Use as Laravel DataMapper Facade version
 ```php
@@ -118,6 +127,10 @@ final class YourController extends Controller
         $testClass = DataMapper::tryRequest($request, TestClass::class);
         DataMapper::getMapStatusEnum();
         DataMapper::getErrorMessage();
+
+        // a list of objects, required for csv, returns TestClass[]
+        $testClasses = DataMapper::requestList($request, TestClass::class);
+        $testClasses = DataMapper::tryRequestList($request, TestClass::class);
 
         // Do something with $testClass
 

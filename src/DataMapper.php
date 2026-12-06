@@ -6,6 +6,7 @@ namespace Wundii\DataMapper\LaravelPackage;
 
 use Exception;
 use Illuminate\Http\Request;
+use ReflectionException;
 use Wundii\DataMapper\DataMapper as BaseDataMapper;
 use Wundii\DataMapper\Dto\CsvDto;
 use Wundii\DataMapper\Enum\SourceTypeEnum;
@@ -39,38 +40,44 @@ class DataMapper extends BaseDataMapper
     }
 
     /**
-     * Map Laravel Request to object
-     *
      * @template T of object
      * @param class-string<T>|T $object
      * @param string[] $rootElementTree
      * @param bool $forceInstance // create a new instance, if no data can be found for the object
-     * @param string[] $options
-     * @return ($object is class-string ? T : T[])
+     * @return T
+     * @throws DataMapperException|ReflectionException
      */
     public function request(
         Request $request,
         string|object $object,
         array $rootElementTree = [],
         bool $forceInstance = false,
-        array $options = [],
-    ): object|array {
-        $content = $request->getContent();
-        $sourceTypeEnum = match ($request->header('Content-Type')) {
-            'application/csv', 'text/csv' => SourceTypeEnum::CSV,
-            'application/json' => SourceTypeEnum::JSON,
-            'application/neon', 'text/neon' => SourceTypeEnum::NEON,
-            'application/xml', 'text/xml' => SourceTypeEnum::XML,
-            'application/yaml', 'text/yaml' => SourceTypeEnum::YAML,
-            default => throw DataMapperException::InvalidArgument('Unsupported content type'),
-        };
+    ): object {
+        $sourceTypeEnum = $this->sourceType($request);
+        $content = $this->content($request, $forceInstance);
 
-        if ($content === '' && ! $forceInstance) {
-            throw DataMapperException::InvalidArgument('No content provided in request');
-        }
+        return $this->map($sourceTypeEnum, $content, $object, $rootElementTree, $forceInstance);
+    }
+
+    /**
+     * @template T of object
+     * @param class-string<T> $object
+     * @param string[] $rootElementTree
+     * @param string[] $options // csv options: separator, enclosure, escape, headerLine, firstLine
+     * @return array<int|string, T>
+     * @throws DataMapperException|ReflectionException
+     */
+    public function requestList(
+        Request $request,
+        string $object,
+        array $rootElementTree = [],
+        array $options = [],
+    ): array {
+        $sourceTypeEnum = $this->sourceType($request);
+        $content = $this->content($request, false);
 
         if ($sourceTypeEnum === SourceTypeEnum::CSV) {
-            $csvDto = new CsvDto(
+            $content = new CsvDto(
                 $content,
                 $options['separator'] ?? CsvDto::DEFAULT_SEPARATOR,
                 $options['enclosure'] ?? CsvDto::DEFAULT_ENCLOSURE,
@@ -78,41 +85,87 @@ class DataMapper extends BaseDataMapper
                 (int) ($options['headerLine'] ?? CsvDto::DEFAULT_HEADER_LINE),
                 (int) ($options['firstLine'] ?? CsvDto::DEFAULT_FIRST_LINE),
             );
-            $content = $csvDto;
         }
 
-        return $this->map($sourceTypeEnum, $content, $object, $rootElementTree, $forceInstance);
+        return $this->list()->map($sourceTypeEnum, $content, $object, $rootElementTree);
     }
 
     /**
-     * Try to map Laravel Request to object without throwing exceptions
-     *
      * @template T of object
      * @param class-string<T>|T $object
      * @param string[] $rootElementTree
      * @param bool $forceInstance // create a new instance, if no data can be found for the object
-     * @param string[] $options
-     * @return ($object is class-string ? T : T[])
+     * @return ?T null if the request could not be mapped, see getErrorMessage()
      */
     public function tryRequest(
         Request $request,
         string|object $object,
         array $rootElementTree = [],
         bool $forceInstance = false,
-        array $options = [],
-    ): object|array|null {
-        /**
-         * reset error message
-         */
+    ): ?object {
         $this->errorMessage = null;
 
         try {
             $this->mapStatusEnum = MapStatusEnum::SUCCESS;
-            return $this->request($request, $object, $rootElementTree, $forceInstance, $options);
+            return $this->request($request, $object, $rootElementTree, $forceInstance);
         } catch (Exception $exception) {
-            $this->mapStatusEnum = MapStatusEnum::ERROR;
             $this->errorMessage = $exception->getMessage();
+            $this->mapStatusEnum = MapStatusEnum::ERROR;
             return null;
         }
+    }
+
+    /**
+     * @template T of object
+     * @param class-string<T> $object
+     * @param string[] $rootElementTree
+     * @param string[] $options // csv options: separator, enclosure, escape, headerLine, firstLine
+     * @return ?array<int|string, T> null if the request could not be mapped, see getErrorMessage()
+     */
+    public function tryRequestList(
+        Request $request,
+        string $object,
+        array $rootElementTree = [],
+        array $options = [],
+    ): ?array {
+        $this->errorMessage = null;
+
+        try {
+            $this->mapStatusEnum = MapStatusEnum::SUCCESS;
+            return $this->requestList($request, $object, $rootElementTree, $options);
+        } catch (Exception $exception) {
+            $this->errorMessage = $exception->getMessage();
+            $this->mapStatusEnum = MapStatusEnum::ERROR;
+            return null;
+        }
+    }
+
+    /**
+     * @throws DataMapperException
+     */
+    private function sourceType(Request $request): SourceTypeEnum
+    {
+        return match ($request->header('Content-Type')) {
+            'application/csv', 'text/csv' => SourceTypeEnum::CSV,
+            'application/json' => SourceTypeEnum::JSON,
+            'application/neon', 'text/neon' => SourceTypeEnum::NEON,
+            'application/xml', 'text/xml' => SourceTypeEnum::XML,
+            'application/yaml', 'text/yaml' => SourceTypeEnum::YAML,
+            default => throw DataMapperException::invalidArgument('Unsupported content type'),
+        };
+    }
+
+    /**
+     * @throws DataMapperException
+     */
+    private function content(Request $request, bool $allowEmpty): string
+    {
+        $content = $request->getContent();
+
+        if ($content === '' && ! $allowEmpty) {
+            throw DataMapperException::invalidArgument('No content provided in request');
+        }
+
+        return $content;
     }
 }
